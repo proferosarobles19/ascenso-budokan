@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Preguntas para Ascenso · Karate-Do Budokan Panamá</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Fondo decorativo del Dojo -->
+  <div class="dojo-bg" aria-hidden="true">
+    <div class="dojo-glow dojo-glow-1"></div>
+    <div class="dojo-glow dojo-glow-2"></div>
+    <div class="dojo-kanji-watermark">空手道</div>
+  </div>
+
+  <!-- Canvas de confeti para celebraciones -->
+  <canvas id="confetti-canvas" aria-hidden="true"></canvas>
+
+  <!-- Barra superior -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <button id="btn-home-brand" class="brand" title="Volver al inicio">
+        <img
+          src="Emblema%20de%20preguntas%20para%20ascenso%20karate.png"
+          alt="Emblema Karate-Do Budokan Panamá"
+          class="brand-logo"
+        />
+        <div class="brand-text">
+          <span class="brand-title">BUDOKAN PANAMÁ</span>
+          <span class="brand-subtitle">Examen Interactivo de Ascenso</span>
+        </div>
+      </button>
+
+      <div class="topbar-actions">
+        <button id="btn-open-leaderboard" class="btn-pill btn-gold-outline" type="button">
+          <span class="icon">🏆</span>
+          <span>Tabla de Posiciones</span>
+        </button>
+        <button id="btn-sound-toggle" class="btn-pill btn-glass" type="button" aria-label="Activar o silenciar sonido">
+          <span id="sound-icon">🔊</span>
+          <span id="sound-label">Sonido</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- CONTENIDO PRINCIPAL -->
+  <main class="container">
+    <!-- ==================== PANTALLA 1: INICIO ==================== -->
+    <section id="screen-home" class="screen active">
+      <div class="hero-card">
+        <div class="hero-emblem-wrap">
+          <div class="emblem-ring">
+            <img
+              src="Emblema%20de%20preguntas%20para%20ascenso%20karate.png"
+              alt="Emblema Preguntas para Ascenso Karate-Do Budokan Panamá"
+              class="hero-emblem"
+            />
+          </div>
+        </div>
+
+        <div class="hero-info">
+          <div class="dojo-badge">🥋 KARATE-DO SHOTOKAN · BUDOKAN PANAMÁ</div>
+          <h1 class="hero-title">
+            Desafío de <span class="text-gold">Ascenso</span>
+          </h1>
+          <p class="hero-desc">
+            Demuestra tu conocimiento del Dojo, el Código Bushido, las 20 Máximas del Maestro Funakoshi y la historia del Karate. ¡Coloca tu nombre, elige el cinturón al que aspiras y sube a la cima de la tabla!
+          </p>
+
+          <!-- Espacio para colocar el nombre -->
+          <div class="name-input-group">
+            <label for="player-name" class="input-label">
+              <span>👤 Nombre del Karateca</span>
+              <span class="label-hint">Aparecerá en la tabla de posiciones</span>
+            </label>
+            <div class="input-wrapper">
+              <input
+                type="text"
+                id="player-name"
+                maxlength="28"
+                placeholder="Escribe tu nombre aquí (ej. Mateo Silva)..."
+                autocomplete="off"
+              />
+              <span class="input-icon" aria-hidden="true">🥋</span>
+            </div>
+            <p id="name-error" class="error-msg" role="alert" hidden>
+              Por favor, escribe tu nombre antes de comenzar el examen.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Selector de Nivel / Cinturón -->
+      <div class="section-header">
+        <h2>Selecciona el <span class="text-crimson">Rango</span> a alcanzar</h2>
+        <p>Cada cinturón aumenta la dificultad, reduce el tiempo por pregunta y multiplica tus puntos.</p>
+      </div>
+
+      <div id="belt-grid" class="belt-grid" role="radiogroup" aria-label="Seleccionar rango de cinturón">
+        <!-- Se genera dinámicamente desde app.js -->
+      </div>
+
+      <!-- Botón de Inicio -->
+      <div class="start-cta-wrap">
+        <button id="btn-start-game" class="btn-primary-cta" type="button">
+          <span>¡COMENZAR EXAMEN DE ASCENSO!</span>
+          <span class="cta-arrow">→</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== PANTALLA 2: QUIZ ==================== -->
+    <section id="screen-quiz" class="screen">
+      <!-- HUD del Juego -->
+      <div class="quiz-hud">
+        <div class="hud-player">
+          <span id="hud-belt-dot" class="belt-dot"></span>
+          <div>
+            <div id="hud-player-name" class="hud-name">Karateca</div>
+            <div id="hud-belt-name" class="hud-belt">Cinturón Amarillo</div>
+          </div>
+        </div>
+
+        <div class="hud-stats">
+          <div class="hud-stat-box" title="Vidas restantes">
+            <span class="hud-label">Vidas</span>
+            <div id="hud-lives" class="hud-lives">❤️❤️❤️</div>
+          </div>
+
+          <div class="hud-stat-box" title="Racha de aciertos">
+            <span class="hud-label">Racha</span>
+            <div id="hud-streak" class="hud-value streak-val">🔥 0</div>
+          </div>
+
+          <div class="hud-stat-box" title="Puntaje actual">
+            <span class="hud-label">Puntos</span>
+            <div id="hud-score" class="hud-value score-val">0</div>
+          </div>
+
+          <div class="hud-timer-box" id="hud-timer-box" title="Tiempo restante">
+            <span class="hud-label">Tiempo</span>
+            <div id="hud-timer" class="hud-timer">30s</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Barra de progreso -->
+      <div class="progress-wrap">
+        <div class="progress-meta">
+          <span id="progress-text">Pregunta 1 de 9</span>
+          <span id="multiplier-badge" class="multiplier-pill">Multiplicador x1</span>
+        </div>
+        <div class="progress-track">
+          <div id="progress-fill" class="progress-fill" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <!-- Tarjeta de Pregunta -->
+      <article id="question-card" class="question-card">
+        <div class="question-top">
+          <span id="question-tag" class="topic-pill">Fundamentos</span>
+          <span class="shortcut-hint">Teclas 1–4 para responder</span>
+        </div>
+
+        <h2 id="question-text" class="question-text">
+          ¿Qué significa KARATE DO?
+        </h2>
+
+        <div id="options-grid" class="options-grid">
+          <!-- Botones A, B, C, D generados dinámicamente -->
+        </div>
+
+        <!-- Retroalimentación inmediata -->
+        <div id="feedback-box" class="feedback-box" hidden>
+          <div class="feedback-header">
+            <span id="feedback-icon" class="feedback-icon">✅</span>
+            <div>
+              <h3 id="feedback-title" class="feedback-title">¡Excelente, Oss!</h3>
+              <p id="feedback-points" class="feedback-points">+150 puntos</p>
+            </div>
+          </div>
+          <p id="feedback-explanation" class="feedback-explanation"></p>
+          <div class="feedback-actions">
+            <button id="btn-next-question" class="btn-next" type="button">
+              Siguiente pregunta →
+            </button>
+          </div>
+        </div>
+      </article>
+
+      <div class="quiz-footer">
+        <button id="btn-quit-quiz" class="btn-text-muted" type="button">
+          ← Salir y volver al menú
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== PANTALLA 3: RESULTADOS ==================== -->
+    <section id="screen-results" class="screen">
+      <div class="results-card">
+        <div class="results-emblem-row">
+          <img
+            src="Emblema%20de%20preguntas%20para%20ascenso%20karate.png"
+            alt="Emblema Budokan"
+            class="results-emblem"
+          />
+          <div id="results-status-badge" class="results-badge passed">🏆 ¡EXAMEN APROBADO!</div>
+        </div>
+
+        <h2 id="results-title" class="results-title">¡Felicidades, Karateca!</h2>
+        <p id="results-subtitle" class="results-subtitle">
+          Has demostrado el espíritu y conocimiento del Dojo Budokan Panamá.
+        </p>
+
+        <div id="results-rank-banner" class="rank-banner" hidden>
+          🥇 ¡Nuevo puesto en la Tabla de Posiciones!
+        </div>
+
+        <div class="results-stats-grid">
+          <div class="res-stat">
+            <span class="res-stat-label">Puntaje Final</span>
+            <span id="res-score" class="res-stat-value text-gold">0</span>
+          </div>
+          <div class="res-stat">
+            <span class="res-stat-label">Aciertos</span>
+            <span id="res-correct" class="res-stat-value">0 / 0</span>
+          </div>
+          <div class="res-stat">
+            <span class="res-stat-label">Precisión</span>
+            <span id="res-accuracy" class="res-stat-value">0%</span>
+          </div>
+          <div class="res-stat">
+            <span class="res-stat-label">Mejor Racha</span>
+            <span id="res-streak" class="res-stat-value">🔥 0</span>
+          </div>
+        </div>
+
+        <div class="results-actions">
+          <button id="btn-play-again" class="btn-primary-cta" type="button">
+            🔄 Repetir este Cinturón
+          </button>
+          <button id="btn-results-leaderboard" class="btn-secondary" type="button">
+            🏆 Ver Tabla de Posiciones
+          </button>
+          <button id="btn-change-belt" class="btn-ghost" type="button">
+            🥋 Elegir otro Rango
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== MODAL: TABLA DE POSICIONES ==================== -->
+  <div id="leaderboard-modal" class="modal-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="leaderboard-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <span class="modal-trophy">🏆</span>
+          <div>
+            <h2 id="leaderboard-title">Tabla de Posiciones</h2>
+            <p class="modal-sub">Mejores puntajes del Dojo Budokan Panamá</p>
+          </div>
+        </div>
+        <button id="btn-close-leaderboard" class="btn-close-modal" type="button" aria-label="Cerrar tabla">✕</button>
+      </div>
+
+      <!-- Filtros por cinturón -->
+      <div id="leaderboard-filters" class="filter-pills">
+        <!-- Generado dinámicamente -->
+      </div>
+
+      <!-- Tabla -->
+      <div class="table-wrap">
+        <table class="leaderboard-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Karateca</th>
+              <th>Rango</th>
+              <th>Aciertos</th>
+              <th>Puntos</th>
+            </tr>
+          </thead>
+          <tbody id="leaderboard-body">
+            <!-- Filas generadas dinámicamente -->
+          </tbody>
+        </table>
+        <div id="leaderboard-empty" class="empty-state" hidden>
+          <div class="empty-icon">🥋</div>
+          <p>Aún no hay puntajes registrados en esta categoría.</p>
+          <span>¡Completa un examen de ascenso para inaugurar el podio!</span>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button id="btn-clear-leaderboard" class="btn-danger-text" type="button">
+          🗑️ Limpiar tabla
+        </button>
+        <button id="btn-close-leaderboard-bottom" class="btn-secondary" type="button">
+          Cerrar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <footer class="site-footer">
+    <p>🥋 Karate-Do Shotokan · <strong>Budokan Panamá</strong> · "Karate ni sente nashi"</p>
+  </footer>
+
+  <script src="sounds.js"></script>
+  <script src="questions.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
