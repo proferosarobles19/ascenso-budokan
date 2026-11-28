@@ -86,10 +86,13 @@
 
     // Leaderboard Modal
     leaderboardModal: document.getElementById('leaderboard-modal'),
+    leaderboardModeBadge: document.getElementById('leaderboard-mode-badge'),
+    btnRefreshLeaderboard: document.getElementById('btn-refresh-leaderboard'),
     btnCloseLeaderboard: document.getElementById('btn-close-leaderboard'),
     btnCloseLeaderboardBottom: document.getElementById('btn-close-leaderboard-bottom'),
     leaderboardFilters: document.getElementById('leaderboard-filters'),
     leaderboardBody: document.getElementById('leaderboard-body'),
+    leaderboardLoading: document.getElementById('leaderboard-loading'),
     leaderboardEmpty: document.getElementById('leaderboard-empty'),
     btnClearLeaderboard: document.getElementById('btn-clear-leaderboard'),
 
@@ -431,7 +434,7 @@
   }
 
   // ==================== RESULTADOS Y CONFETI ====================
-  function finishGame() {
+  async function finishGame() {
     clearInterval(state.timerId);
     els.progressFill.style.width = '100%';
 
@@ -439,8 +442,39 @@
     const accuracy = Math.round((state.correctCount / total) * 100);
     const passed = accuracy >= 70 && state.lives > 0;
 
-    // Guardar en la tabla de posiciones
-    const rankPosition = saveToLeaderboard({
+    // Actualizar pantalla de resultados de inmediato
+    els.resultsStatusBadge.className = `results-badge ${passed ? 'passed' : 'retry'}`;
+    els.resultsStatusBadge.textContent = passed
+      ? `🏆 ¡ASCENSO APROBADO! · ${state.currentBelt.name.toUpperCase()}`
+      : state.lives <= 0
+        ? '🥋 SIN VIDAS RESTANTES · ¡SIGUE ENTRENANDO!'
+        : '🥋 ¡CASI LO LOGRAS! · PRACTICA UN POCO MÁS';
+
+    els.resultsTitle.textContent = passed
+      ? `¡Excelente trabajo, ${state.playerName}!`
+      : `¡Buen esfuerzo, ${state.playerName}!`;
+
+    els.resultsSubtitle.textContent = passed
+      ? `Has demostrado estar preparado para el examen de ${state.currentBelt.name} en Karate-Do Budokan Panamá. ¡Oss!`
+      : `Necesitas al menos 70% de aciertos y conservar al menos 1 vida para aprobar ${state.currentBelt.name}. ¡Vuelve a intentarlo!`;
+
+    els.resultsRankBanner.hidden = true;
+    els.resScore.textContent = state.score.toLocaleString('es-PA');
+    els.resCorrect.textContent = `${state.correctCount} / ${total}`;
+    els.resAccuracy.textContent = `${accuracy}%`;
+    els.resStreak.textContent = `🔥 ${state.bestStreak}`;
+
+    showScreen('results');
+
+    if (passed) {
+      window.dojoSound.playVictory();
+      launchConfetti();
+    } else {
+      window.dojoSound.playTryAgain();
+    }
+
+    // Guardar en la tabla de posiciones (global en Firebase si está configurado, o local)
+    const rankPosition = await saveToLeaderboard({
       name: state.playerName,
       beltId: state.currentBelt.id,
       beltName: state.currentBelt.name,
@@ -460,75 +494,115 @@
       })
     });
 
-    // Actualizar pantalla de resultados
-    els.resultsStatusBadge.className = `results-badge ${passed ? 'passed' : 'retry'}`;
-    els.resultsStatusBadge.textContent = passed
-      ? `🏆 ¡ASCENSO APROBADO! · ${state.currentBelt.name.toUpperCase()}`
-      : state.lives <= 0
-        ? '🥋 SIN VIDAS RESTANTES · ¡SIGUE ENTRENANDO!'
-        : '🥋 ¡CASI LO LOGRAS! · PRACTICA UN POCO MÁS';
-
-    els.resultsTitle.textContent = passed
-      ? `¡Excelente trabajo, ${state.playerName}!`
-      : `¡Buen esfuerzo, ${state.playerName}!`;
-
-    els.resultsSubtitle.textContent = passed
-      ? `Has demostrado estar preparado para el examen de ${state.currentBelt.name} en Karate-Do Budokan Panamá. ¡Oss!`
-      : `Necesitas al menos 70% de aciertos y conservar al menos 1 vida para aprobar ${state.currentBelt.name}. ¡Vuelve a intentarlo!`;
-
     if (rankPosition > 0 && rankPosition <= 10) {
       const medal = rankPosition === 1 ? '🥇' : rankPosition === 2 ? '🥈' : rankPosition === 3 ? '🥉' : '🏅';
-      els.resultsRankBanner.textContent = `${medal} ¡Te ubicaste en el puesto #${rankPosition} de la Tabla General!`;
+      const label = isGlobalLeaderboardEnabled() ? 'Tabla Global' : 'Tabla General';
+      els.resultsRankBanner.textContent = `${medal} ¡Te ubicaste en el puesto #${rankPosition} de la ${label}!`;
       els.resultsRankBanner.hidden = false;
-    } else {
-      els.resultsRankBanner.hidden = true;
-    }
-
-    els.resScore.textContent = state.score.toLocaleString('es-PA');
-    els.resCorrect.textContent = `${state.correctCount} / ${total}`;
-    els.resAccuracy.textContent = `${accuracy}%`;
-    els.resStreak.textContent = `🔥 ${state.bestStreak}`;
-
-    showScreen('results');
-
-    if (passed) {
-      window.dojoSound.playVictory();
-      launchConfetti();
-    } else {
-      window.dojoSound.playTryAgain();
     }
   }
 
-  // ==================== TABLA DE POSICIONES (LOCALSTORAGE) ====================
-  function getLeaderboard() {
+  // ==================== TABLA DE POSICIONES (GLOBAL FIREBASE + LOCAL) ====================
+  function getFirebaseBaseUrl() {
+    const raw = (window.DOJO_CONFIG && window.DOJO_CONFIG.firebaseDatabaseUrl) || '';
+    const cleaned = raw.trim().replace(/\/+$/, '');
+    return /^https:\/\/.+/.test(cleaned) ? cleaned : '';
+  }
+
+  function isGlobalLeaderboardEnabled() {
+    return Boolean(getFirebaseBaseUrl());
+  }
+
+  function sortLeaderboardEntries(list) {
+    return [...list].sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      if (b.accuracy !== a.accuracy) return b.accuracy - a.accuracy;
+      return b.correct - a.correct;
+    });
+  }
+
+  function getLocalLeaderboard() {
     try {
       const raw = localStorage.getItem(STORAGE_LEADERBOARD_KEY);
       const parsed = raw ? JSON.parse(raw) : [];
-      return Array.isArray(parsed) ? parsed : [];
+      return Array.isArray(parsed) ? sortLeaderboardEntries(parsed) : [];
     } catch {
       return [];
     }
   }
 
-  function saveToLeaderboard(entry) {
-    const list = getLeaderboard();
+  function saveLocalLeaderboard(list) {
+    const trimmed = sortLeaderboardEntries(list).slice(0, 60);
+    localStorage.setItem(STORAGE_LEADERBOARD_KEY, JSON.stringify(trimmed));
+    return trimmed;
+  }
+
+  function updateLeaderboardModeBadge(usingGlobal) {
+    if (!els.leaderboardModeBadge) return;
+    if (usingGlobal) {
+      els.leaderboardModeBadge.className = 'mode-badge mode-global';
+      els.leaderboardModeBadge.textContent = '🌐 Global en Vivo';
+    } else {
+      els.leaderboardModeBadge.className = 'mode-badge mode-local';
+      els.leaderboardModeBadge.textContent = '💻 Modo Local';
+    }
+  }
+
+  async function fetchLeaderboard() {
+    const baseUrl = getFirebaseBaseUrl();
+    if (!baseUrl) {
+      updateLeaderboardModeBadge(false);
+      return getLocalLeaderboard();
+    }
+
+    try {
+      const res = await fetch(`${baseUrl}/leaderboard.json`);
+      if (!res.ok) throw new Error('Error de red al leer Firebase');
+      const data = await res.json();
+      const entries = data && typeof data === 'object' ? Object.values(data) : [];
+      const sorted = sortLeaderboardEntries(entries);
+      saveLocalLeaderboard(sorted);
+      updateLeaderboardModeBadge(true);
+      return sorted;
+    } catch {
+      updateLeaderboardModeBadge(false);
+      return getLocalLeaderboard();
+    }
+  }
+
+  async function saveToLeaderboard(entry) {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     const fullEntry = { id, ...entry };
-    list.push(fullEntry);
-
-    list.sort((a, b) => {
-      if (b.score !== a.score) return b.score - a.score;
-      if (b.accuracy !== a.accuracy) return b.accuracy - a.accuracy;
-      return b.correct - a.correct;
-    });
-
-    const trimmed = list.slice(0, 50);
-    localStorage.setItem(STORAGE_LEADERBOARD_KEY, JSON.stringify(trimmed));
     state.lastSavedEntryId = id;
 
-    const index = trimmed.findIndex((item) => item.id === id);
-    return index === -1 ? -1 : index + 1;
+    // Respaldo inmediato en localStorage
+    const localList = getLocalLeaderboard();
+    localList.push(fullEntry);
+    const localSorted = saveLocalLeaderboard(localList);
+
+    const baseUrl = getFirebaseBaseUrl();
+    if (!baseUrl) {
+      const idx = localSorted.findIndex((item) => item.id === id);
+      return idx === -1 ? -1 : idx + 1;
+    }
+
+    try {
+      const res = await fetch(`${baseUrl}/leaderboard.json`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(fullEntry)
+      });
+      if (!res.ok) throw new Error('Error al guardar en Firebase');
+      const globalList = await fetchLeaderboard();
+      const idx = globalList.findIndex((item) => item.id === id);
+      return idx === -1 ? -1 : idx + 1;
+    } catch {
+      const idx = localSorted.findIndex((item) => item.id === id);
+      return idx === -1 ? -1 : idx + 1;
+    }
   }
+
+  let cachedLeaderboard = [];
 
   function renderLeaderboardFilters() {
     const filters = [
@@ -546,18 +620,17 @@
         window.dojoSound.playClick();
         state.leaderboardFilter = f.id;
         renderLeaderboardFilters();
-        renderLeaderboardRows();
+        renderLeaderboardRows(cachedLeaderboard);
       });
       els.leaderboardFilters.appendChild(btn);
     });
   }
 
-  function renderLeaderboardRows() {
-    const allEntries = getLeaderboard();
+  function renderLeaderboardRows(entries = cachedLeaderboard) {
     const filtered =
       state.leaderboardFilter === 'all'
-        ? allEntries
-        : allEntries.filter((e) => e.beltId === state.leaderboardFilter);
+        ? entries
+        : entries.filter((e) => e.beltId === state.leaderboardFilter);
 
     els.leaderboardBody.innerHTML = '';
 
@@ -568,7 +641,7 @@
 
     els.leaderboardEmpty.hidden = true;
 
-    filtered.slice(0, 25).forEach((entry, idx) => {
+    filtered.slice(0, 30).forEach((entry, idx) => {
       const tr = document.createElement('tr');
       if (entry.id === state.lastSavedEntryId) {
         tr.classList.add('highlight-row');
@@ -597,12 +670,22 @@
     });
   }
 
+  async function loadAndRenderLeaderboard() {
+    els.leaderboardEmpty.hidden = true;
+    els.leaderboardBody.innerHTML = '';
+    els.leaderboardLoading.hidden = false;
+
+    cachedLeaderboard = await fetchLeaderboard();
+    els.leaderboardLoading.hidden = true;
+    renderLeaderboardRows(cachedLeaderboard);
+  }
+
   function openLeaderboard(filterId = 'all') {
     window.dojoSound.playClick();
     state.leaderboardFilter = filterId;
     renderLeaderboardFilters();
-    renderLeaderboardRows();
     els.leaderboardModal.hidden = false;
+    loadAndRenderLeaderboard();
   }
 
   function closeLeaderboard() {
@@ -707,13 +790,36 @@
       }
     });
 
-    els.btnClearLeaderboard.addEventListener('click', () => {
-      const confirmed = window.confirm('¿Seguro que deseas borrar todos los puntajes de la Tabla de Posiciones?');
-      if (confirmed) {
-        localStorage.removeItem(STORAGE_LEADERBOARD_KEY);
-        state.lastSavedEntryId = null;
-        renderLeaderboardRows();
+    els.btnRefreshLeaderboard.addEventListener('click', () => {
+      window.dojoSound.playClick();
+      loadAndRenderLeaderboard();
+    });
+
+    els.btnClearLeaderboard.addEventListener('click', async () => {
+      const baseUrl = getFirebaseBaseUrl();
+      if (baseUrl) {
+        const expectedPin = (window.DOJO_CONFIG && window.DOJO_CONFIG.senseiPin) || 'budokan';
+        const entered = window.prompt('Clave del Sensei para borrar la Tabla Global:');
+        if (entered === null) return;
+        if (entered.trim().toLowerCase() !== expectedPin.toLowerCase()) {
+          window.alert('Clave incorrecta. Solo el Sensei puede reiniciar la tabla global.');
+          return;
+        }
+        try {
+          await fetch(`${baseUrl}/leaderboard.json`, { method: 'DELETE' });
+        } catch {
+          window.alert('No se pudo conectar con Firebase para limpiar la tabla.');
+          return;
+        }
+      } else {
+        const confirmed = window.confirm('¿Seguro que deseas borrar todos los puntajes de la Tabla de Posiciones?');
+        if (!confirmed) return;
       }
+
+      localStorage.removeItem(STORAGE_LEADERBOARD_KEY);
+      state.lastSavedEntryId = null;
+      cachedLeaderboard = [];
+      renderLeaderboardRows([]);
     });
 
     els.btnSoundToggle.addEventListener('click', () => {

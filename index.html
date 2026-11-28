@@ -262,11 +262,17 @@
         <div class="modal-title-group">
           <span class="modal-trophy">🏆</span>
           <div>
-            <h2 id="leaderboard-title">Tabla de Posiciones</h2>
+            <div class="modal-title-row">
+              <h2 id="leaderboard-title">Tabla de Posiciones</h2>
+              <span id="leaderboard-mode-badge" class="mode-badge mode-local">💻 Local</span>
+            </div>
             <p class="modal-sub">Mejores puntajes del Dojo Budokan Panamá</p>
           </div>
         </div>
-        <button id="btn-close-leaderboard" class="btn-close-modal" type="button" aria-label="Cerrar tabla">✕</button>
+        <div class="modal-header-actions">
+          <button id="btn-refresh-leaderboard" class="btn-icon-modal" type="button" title="Actualizar tabla" aria-label="Actualizar tabla">🔄</button>
+          <button id="btn-close-leaderboard" class="btn-close-modal" type="button" aria-label="Cerrar tabla">✕</button>
+        </div>
       </div>
 
       <!-- Filtros por cinturón -->
@@ -290,6 +296,10 @@
             <!-- Filas generadas dinámicamente -->
           </tbody>
         </table>
+        <div id="leaderboard-loading" class="empty-state" hidden>
+          <div class="empty-icon">⏳</div>
+          <p>Cargando tabla global del Dojo...</p>
+        </div>
         <div id="leaderboard-empty" class="empty-state" hidden>
           <div class="empty-icon">🥋</div>
           <p>Aún no hay puntajes registrados en esta categoría.</p>
@@ -312,6 +322,7 @@
     <p>🥋 Karate-Do Shotokan · <strong>Budokan Panamá</strong> · "Karate ni sente nashi"</p>
   </footer>
 
+  <script src="config.js"></script>
   <script src="sounds.js"></script>
   <script src="questions.js"></script>
   <script src="app.js"></script>
